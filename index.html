@@ -20,15 +20,43 @@ aside{display:flex;flex-direction:column;height:60vh;background:#1a1c25;border-r
 #msg{flex:1;min-width:0}
 video:fullscreen{width:100%;height:100%;aspect-ratio:auto;border-radius:0;object-fit:contain}
 video.fill:fullscreen{object-fit:cover}
+body{background:#0b0c12;padding-top:0}
+.brand{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+.logo{font-size:22px;font-weight:800;letter-spacing:2px}
+.logo span{color:#8b7cff}
+.tag{font-size:13px;color:#aaa;border:1px solid #333;border-radius:20px;padding:4px 12px}
+.hero{min-height:420px;border-radius:18px;padding:32px;display:flex;flex-direction:column;justify-content:flex-end;
+ background:linear-gradient(90deg,#08090ef2,#08090e66),url("banner.jpg") center/cover,radial-gradient(circle at 80% 20%,#7048e8,#251a52 45%,#10111a 75%)}
+.hero h1{font-size:clamp(34px,7vw,64px);line-height:1.05;margin:0 0 12px}
+.hero p{max-width:460px;color:#ccc;margin:0 0 12px}
+#name{min-width:0;flex:1 1 180px;max-width:280px;background:#000a}
+#start{font-weight:700;padding:12px 22px}
+button:disabled{opacity:.6;cursor:default}
+h2{font-size:20px;margin:28px 0 12px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:700px){.cards{grid-template-columns:repeat(2,1fr)}.hero{padding:20px}}
+.card{aspect-ratio:2/3;border-radius:12px;display:flex;align-items:flex-end;padding:12px;font-weight:700;text-shadow:0 1px 4px #000;transition:transform .2s}
+.card:hover{transform:translateY(-4px)}
+.c1{background:linear-gradient(#0000 50%,#000c),url("photo1.jpg") center/cover,linear-gradient(150deg,#e8590c,#5c1a3b)}
+.c2{background:linear-gradient(#0000 50%,#000c),url("photo2.jpg") center/cover,linear-gradient(150deg,#1098ad,#14214a)}
+.c3{background:linear-gradient(#0000 50%,#000c),url("photo3.jpg") center/cover,linear-gradient(150deg,#d6336c,#33104a)}
+.c4{background:linear-gradient(#0000 50%,#000c),url("photo4.jpg") center/cover,linear-gradient(150deg,#37b24d,#0b3330)}
+footer{color:#777;font-size:13px;text-align:center;padding:28px 0 8px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
-<h1>🍿 Movie Night</h1>
-<div id="lobby" class="row">
-  <input id="name" placeholder="Your name" maxlength="20">
-  <button id="start" disabled>Loading…</button>
+<header class="brand"><div class="logo">🍿 MOVIE<span>NIGHT</span></div><div class="tag">Private watch party</div></header>
+<div id="home">
+  <div class="hero">
+    <h1>Same movie.<br>Same moment.</h1>
+    <p>Our own private screening room. Grab your snacks, join in and chat while you watch.</p>
+    <div id="lobby" class="row">
+      <input id="name" placeholder="Your name" maxlength="20">
+      <button id="start" disabled>Loading…</button>
+    </div>
+  </div>
 </div>
 <p id="status" role="status"></p>
 <section id="room" hidden>
@@ -36,12 +64,17 @@ video.fill:fullscreen{object-fit:cover}
     <button id="invite">Copy invite link</button>
     <label>Play a video file: <input type="file" id="file" accept="video/*"></label>
     <button id="share">Share a tab/screen</button>
+    <label><input type="checkbox" id="syncToggle"> Sync mode (everyone opens the same file)</label>
+  </div>
+  <div id="syncBar" class="row" hidden>
+    <label>Pick the same movie file as the host: <input type="file" id="syncFile" accept="video/*,.mkv"></label>
   </div>
   <div class="layout">
     <div>
       <video id="video" playsinline></video>
       <div id="viewBar" class="row" hidden>
         <button id="play">▶ Tap to play</button>
+        <button id="reload">Reload stream</button>
         <button id="full">Full screen</button>
         <label><input type="checkbox" id="fill"> Fill screen (crops edges)</label>
         <label>Volume <input type="range" id="vol" min="0" max="1" step="0.05" value="1"></label>
@@ -53,6 +86,16 @@ video.fill:fullscreen{object-fit:cover}
     </aside>
   </div>
 </section>
+<div id="gallery">
+  <h2>Our moments</h2>
+  <div class="cards">
+    <div class="card c1">The Squad</div>
+    <div class="card c2">Movie Nights</div>
+    <div class="card c3">Good Times</div>
+    <div class="card c4">Memories</div>
+  </div>
+</div>
+<footer>Movie Night · Made for friends</footer>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -86,7 +129,11 @@ $('start').onclick = () => {
   myName = $('name').value.trim() || (isHost ? 'Host' : 'Friend');
   $('start').disabled = true;
   status('Connecting…');
-  peer = new Peer();
+  peer = new Peer({config:{iceServers:[
+    {urls:'stun:stun.l.google.com:19302'},
+    {urls:'stun:global.stun.twilio.com:3478'},
+    {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}
+  ]}});
   peer.on('error', e => {
     status('Connection problem: ' + e.type + '. Reload and try again. If you are a friend, make sure the host tab is open and the link is new.');
     $('start').disabled = false;
@@ -95,7 +142,7 @@ $('start').onclick = () => {
   peer.once('open', isHost ? startHost : startViewer);
 };
 
-function showRoom(){ $('lobby').hidden = true; $('room').hidden = false; }
+function showRoom(){ $('home').hidden = true; $('gallery').hidden = true; $('room').hidden = false; }
 
 /* ---------- Host ---------- */
 function startHost(){
@@ -112,11 +159,13 @@ function startHost(){
       const f = {conn, name: String(conn.metadata?.name || 'Friend').slice(0,20), call:null};
       friends.set(conn.peer, f);
       broadcast(f.name + ' joined');
-      callFriend(conn.peer);
+      conn.send({type:'mode', sync:syncOn});
+      if (syncOn) sendState(f); else callFriend(conn.peer);
     });
     conn.on('data', d => {
       const f = friends.get(conn.peer);
       if (f && d?.type === 'chat') broadcast(f.name + ': ' + String(d.text).slice(0,300));
+      if (f && d?.type === 'want' && !syncOn) { if (stream) callFriend(conn.peer); else conn.send({type:'chat', text:'Host has not started sharing yet.'}); }
     });
     conn.on('close', () => {
       const f = friends.get(conn.peer);
@@ -148,10 +197,33 @@ function useStream(s){
   friends.forEach((_, id) => callFriend(id));
 }
 
-let needCapture = false;
+let needCapture = false, syncOn = false, hostFileName = '';
+function sendState(only){
+  if (!syncOn) return;
+  const m = {type:'sync', playing:!video.paused && !video.ended, time:video.currentTime||0, dur:video.duration||0, name:hostFileName};
+  (only ? [only] : [...friends.values()]).forEach(f => { try { f.conn.send(m); } catch {} });
+}
+['play','pause','seeked','loadedmetadata'].forEach(ev => video.addEventListener(ev, () => { if (isHost) sendState(); }));
+setInterval(() => { if (isHost && syncOn && !video.paused) sendState(); }, 2000);
+$('syncToggle').onchange = e => {
+  syncOn = e.target.checked;
+  $('share').hidden = syncOn;
+  friends.forEach(f => { try { f.conn.send({type:'mode', sync:syncOn}); } catch {} });
+  if (syncOn) {
+    stream = null; friends.forEach(f => { f.call?.close(); f.call = null; });
+    status('Sync mode: every friend picks the same movie file on their own device. Then press play here.');
+    sendState();
+  } else status('Stream mode: choose a file or share a screen.');
+};
 $('file').onchange = e => {
   const file = e.target.files[0];
   if (!file) return;
+  hostFileName = file.name;
+  if (syncOn) {
+    video.srcObject = null; video.muted = false; needCapture = false;
+    video.src = URL.createObjectURL(file);
+    return status('Tell your friends to pick the file "' + file.name + '", then press play.');
+  }
   if (!video.captureStream) return status('File streaming needs Chrome or Edge on a computer.');
   if (video.srcObject) { video.srcObject.getTracks().forEach(t => t.stop()); video.srcObject = null; }
   video.muted = false;
@@ -200,11 +272,16 @@ $('invite').onclick = async () => {
 function startViewer(){
   hostConn = peer.connect(roomId, {metadata:{name:myName}, reliable:true});
   hostConn.on('open', () => {
+    setTimeout(() => { if (!video.srcObject) hostConn.send({type:'want'}); }, 4000);
     showRoom();
     $('viewBar').hidden = false;
     status('Connected. Waiting for the host to start the movie.');
   });
-  hostConn.on('data', d => { if (d?.type === 'chat') addLine(d.text); });
+  hostConn.on('data', d => {
+    if (d?.type === 'chat') addLine(d.text);
+    else if (d?.type === 'mode') setSyncMode(!!d.sync);
+    else if (d?.type === 'sync') { lastSync = d; checkFile(); applySync(); }
+  });
   hostConn.on('close', () => status('Disconnected from the host. Reload to rejoin.'));
   peer.on('call', call => {
     if (call.peer !== roomId) return call.close();
@@ -212,11 +289,55 @@ function startViewer(){
     call.on('stream', s => {
       if (video.srcObject !== s) video.srcObject = s;
       video.play().then(() => status('Enjoy the movie!'))
-        .catch(() => status('Press "Tap to play" to start.'));
+        .catch(() => {
+          video.muted = true;
+          video.play().then(() => status('Playing without sound. Tap "Tap to play" to turn sound on.'))
+            .catch(() => status('Press "Tap to play" to start.'));
+        });
     });
+    const pc = call.peerConnection;
+    if (pc) pc.oniceconnectionstatechange = () => {
+      if (pc.iceConnectionState === 'failed') status('Could not connect the video. Tap "Reload stream". If it keeps failing, try Wi-Fi or ask the host to share again.');
+    };
   });
 }
-$('play').onclick = () => video.play().catch(() => status('The movie has not started yet.'));
+let lastSync = null, viewSync = false;
+function setSyncMode(on){
+  viewSync = on;
+  $('syncBar').hidden = !on;
+  $('reload').hidden = on;
+  video.controls = false;
+  if (on) {
+    if (video.srcObject) video.srcObject = null;
+    status(video.src ? 'Sync mode: the host controls play and pause.' : 'Sync mode: pick the same movie file the host is using.');
+  } else if (video.src) { video.pause(); video.removeAttribute('src'); video.load(); }
+}
+function checkFile(){
+  if (!viewSync || !lastSync || !video.duration || !lastSync.dur) return;
+  if (Math.abs(video.duration - lastSync.dur) > 3) status('Warning: this file looks different from the host\'s file ("' + lastSync.name + '"). It may not stay in sync.');
+}
+function applySync(){
+  const m = lastSync;
+  if (!viewSync || !m || !video.src || video.readyState < 1) return;
+  if (Math.abs(video.currentTime - m.time) > 1.2) video.currentTime = m.time;
+  if (m.playing && video.paused) video.play().catch(() => status('Tap "▶ Tap to play" to start. Your browser blocks sound until you tap.'));
+  if (!m.playing && !video.paused) video.pause();
+}
+$('syncFile').onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  video.muted = false;
+  video.src = URL.createObjectURL(file);
+  status('Got it. Waiting for the host to press play.');
+};
+video.addEventListener('loadedmetadata', () => { if (!isHost) { checkFile(); applySync(); } });
+video.addEventListener('error', () => { if (!isHost && viewSync) status('Your device cannot play this file format. Ask the host for an MP4 copy.'); });
+$('play').onclick = () => {
+  video.muted = false;
+  if (viewSync) return applySync();
+  video.play().catch(() => status('The movie has not started yet. Tap "Reload stream".'));
+};
+$('reload').onclick = () => { if (hostConn?.open) { hostConn.send({type:'want'}); status('Asked the host for the stream…'); } };
 $('vol').oninput = e => video.volume = e.target.value;
 $('fill').onchange = e => video.classList.toggle('fill', e.target.checked);
 $('full').onclick = async () => {
